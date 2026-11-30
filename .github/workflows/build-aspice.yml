@@ -37,8 +37,24 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v1
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v2
           restore-keys: aspice-deps-
+
+      - name: Drop incomplete restored dependency dirs
+        working-directory: src
+        run: |
+          if [ -d ios-cmake ] && [ ! -f ios-cmake/ios.toolchain.cmake ]; then
+            rm -rf ios-cmake
+          fi
+          if [ -d libjpeg-turbo ] && [ ! -f libjpeg-turbo/build_iphoneos_arm64/libs/lib/libjpeg.a ]; then
+            rm -rf libjpeg-turbo
+          fi
+          if [ -d iSSH2-1.1.1w ] && [ ! -f iSSH2-1.1.1w/libssh2_iphoneos/lib/libssh2.a ]; then
+            rm -rf iSSH2-1.1.1w
+          fi
+          if [ -d libvncserver ] && [ ! -f libvncserver/libs_combined_iphoneos/lib/libvncclient.a ]; then
+            rm -rf libvncserver
+          fi
 
       - name: Trim build to aSPICE / iOS only
         working-directory: src
@@ -52,6 +68,8 @@ jobs:
           perl -0pi -e 's/if git clone https:\/\/github.com\/GStreamer\/cerbero.git cerbero_maccatalyst/if false/' aspice-lib-ios/build.sh
           # System pip may refuse global installs; fall back to --user.
           sed -i '' 's#^/usr/bin/pip3 install six==1.16.0 pyparsing==2.4.7#/usr/bin/pip3 install six==1.16.0 pyparsing==2.4.7 || /usr/bin/pip3 install --user six==1.16.0 pyparsing==2.4.7#' aspice-lib-ios/build.sh
+          # Legacy upstream CMake invocations need an explicit compatibility floor with newer CMake.
+          perl -0pi -e 's/-DCMAKE_INSTALL_PREFIX=\.\/libs \\\n/-DCMAKE_INSTALL_PREFIX=.\/libs \\\n            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \\\n/g' build-libs.sh
           # superlib/spicelib step loops both platforms; make it tolerate missing catalyst libs.
           sed -i '' 's#/Library/Developer/CommandLineTools/usr/bin//libtool#xcrun libtool#g' build-libs.sh
           git diff --stat
@@ -76,7 +94,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v1
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v2
 
       - name: Build aSPICE.app (unsigned)
         working-directory: src
