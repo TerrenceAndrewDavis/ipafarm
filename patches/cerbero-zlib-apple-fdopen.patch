@@ -1,0 +1,38 @@
+diff --git a/recipes/zlib.recipe b/recipes/zlib.recipe
+index c249942..f7a18bd 100644
+--- a/recipes/zlib.recipe
++++ b/recipes/zlib.recipe
+@@ -14,6 +14,7 @@ class Recipe(recipe.Recipe):
+         'zlib/0001-Add-a-meson-port.patch',
+         'zlib/0001-zconf.h-Check-that-HAVE_UNISTD_H-is-not-0.patch',
+         'zlib/0001-meson-add-the-DSTDC-define-to-include-standard-C-hea.patch',
++        'zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch',
+     ]
+     files_libs = ['libz']
+     files_devel = ['include/zlib.h', 'include/zconf.h', '%(libdir)s/pkgconfig/zlib.pc']
+diff --git a/recipes/zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch b/recipes/zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch
+new file mode 100644
+index 0000000..b4c7a28
+--- /dev/null
++++ b/recipes/zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch
+@@ -0,0 +1,20 @@
++From: aSPICE build <build@localhost>
++Subject: [PATCH] zlib: avoid TARGET_OS_MAC fdopen shim on Apple platforms
++
++Modern Apple SDKs define TARGET_OS_MAC for macOS and iOS; the legacy fdopen
++shim in zlib 1.2.12 zutil.h is only meant for classic MacOS and conflicts
++with the SDK stdio.h declaration of fdopen.
++---
++diff --git a/zutil.h b/zutil.h
++index d9a20ae..183e51b 100644
++--- a/zutil.h
+++++ b/zutil.h
++@@ -137,7 +137,7 @@ extern z_const char * const z_errmsg[10]; /* indexed by 2-zlib_error */
++ #  endif
++ #endif
++ 
++-#if defined(MACOS) || defined(TARGET_OS_MAC)
+++#if defined(MACOS)
++ #  define OS_CODE  7
++ #  ifndef Z_SOLO
++ #    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
