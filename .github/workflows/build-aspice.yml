@@ -1,0 +1,117 @@
+# Builds an UNSIGNED aSPICE (aSPICE Pro) .ipa for iOS from the official GPLv3 source
+# (https://gitlab.com/iiordanov/remote-desktop-clients-ios). For personal sideloading
+# with LiveContainer / Sideloadly, which re-sign the app.
+name: build-aspice-ipa
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "Upstream commit/branch/tag"
+        default: "5b2ae572ed246a20f110b766fed678adc98cd1d5"  # v62 build 286, 2026-07-31
+  push:
+    branches: [main]
+
+env:
+  UPSTREAM: https://gitlab.com/iiordanov/remote-desktop-clients-ios.git
+  UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || '5b2ae572ed246a20f110b766fed678adc98cd1d5' }}
+
+jobs:
+  build:
+    runs-on: macos-15          # Apple Silicon runner; brew lives in /opt/homebrew as build-libs.sh expects
+    timeout-minutes: 350       # hosted-runner max is 6h; cerbero is cached so a re-run resumes
+    steps:
+      - name: Clone upstream
+        run: |
+          git clone "$UPSTREAM" src
+          cd src && git checkout "$UPSTREAM_REF" && git log -1 --format='%H %ci %s' | tee ../UPSTREAM_COMMIT.txt
+
+      - name: Restore dependency cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            src/ios-cmake
+            src/libjpeg-turbo
+            src/iSSH2-*
+            src/libvncserver
+            src/aspice-lib-ios/cerbero_iphoneos
+            src/aspice-lib-ios/recipes
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v1
+          restore-keys: aspice-deps-
+
+      - name: Trim build to aSPICE / iOS only
+        working-directory: src
+        run: |
+          set -x
+          # aSPICE does not link FreeRDP (aRDP) -> skip it (it also stops to ask for a dev team).
+          sed -i '' 's/^build_rdp_dependencies$/# build_rdp_dependencies (skipped)/' build-libs.sh
+          # Only build the cerbero/SPICE stack for iphoneos, not Mac Catalyst.
+          sed -i '' 's/for platform in iphoneos maccatalyst/for platform in iphoneos/' aspice-lib-ios/build.sh
+          sed -i '' 's/if \[ ! -d cerbero_iphoneos -o ! -d cerbero_maccatalyst \]/if [ ! -d cerbero_iphoneos ]/' aspice-lib-ios/build.sh
+          perl -0pi -e 's/if git clone https:\/\/github.com\/GStreamer\/cerbero.git cerbero_maccatalyst/if false/' aspice-lib-ios/build.sh
+          # System pip may refuse global installs; fall back to --user.
+          sed -i '' 's#^/usr/bin/pip3 install six==1.16.0 pyparsing==2.4.7#/usr/bin/pip3 install six==1.16.0 pyparsing==2.4.7 || /usr/bin/pip3 install --user six==1.16.0 pyparsing==2.4.7#' aspice-lib-ios/build.sh
+          # superlib/spicelib step loops both platforms; make it tolerate missing catalyst libs.
+          sed -i '' 's#/Library/Developer/CommandLineTools/usr/bin//libtool#xcrun libtool#g' build-libs.sh
+          git diff --stat
+
+      - name: "Build dependencies (long - GStreamer/spice-gtk via cerbero)"
+        working-directory: src
+        run: |
+          brew unlink nasm 2>/dev/null || true
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          ./build-libs.sh Release 2>&1 | tee ../deps.log | grep -E '^\[|error|Error|Building|Creating' || true
+          test -f bVNC.xcodeproj/ios_universal_iphoneos/lib/gigalib.a
+          test -f bVNC.xcodeproj/libs_combined_iphoneos/lib/libssh2.a
+
+      - name: Save dependency cache
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            src/ios-cmake
+            src/libjpeg-turbo
+            src/iSSH2-*
+            src/libvncserver
+            src/aspice-lib-ios/cerbero_iphoneos
+            src/aspice-lib-ios/recipes
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v1
+
+      - name: Build aSPICE.app (unsigned)
+        working-directory: src
+        run: |
+          set -o pipefail
+          xcodebuild build -project bVNC.xcodeproj -scheme aSPICE -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath ../dd \
+            EXCLUDED_ARCHS=x86_64 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            > ../xcodebuild.log 2>&1 || (tail -200 ../xcodebuild.log; exit 1)
+
+      - name: Package .ipa
+        run: |
+          APP=$(ls -d dd/Build/Products/Release-iphoneos/aSPICE.app)
+          mkdir -p out/Payload && cp -R "$APP" out/Payload/
+          VER=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' out/Payload/aSPICE.app/Info.plist)
+          BLD=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' out/Payload/aSPICE.app/Info.plist)
+          (cd out && zip -qry "aSPICE-Pro-v${VER}-b${BLD}-unsigned.ipa" Payload)
+          file out/Payload/aSPICE.app/aSPICE
+          plutil -p out/Payload/aSPICE.app/Info.plist | grep -E 'CFBundleIdentifier|CFBundleShortVersionString|CFBundleVersion|MinimumOSVersion'
+          cp UPSTREAM_COMMIT.txt out/
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aSPICE-unsigned-ipa
+          path: |
+            out/*.ipa
+            out/UPSTREAM_COMMIT.txt
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs
+          path: |
+            deps.log
+            xcodebuild.log
