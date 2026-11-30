@@ -71,7 +71,7 @@ jobs:
           sed -i '' 's/for platform in iphoneos maccatalyst/for platform in iphoneos/' aspice-lib-ios/build.sh
           sed -i '' 's/if \[ ! -d cerbero_iphoneos -o ! -d cerbero_maccatalyst \]/if [ ! -d cerbero_iphoneos ]/' aspice-lib-ios/build.sh
           perl -0pi -e 's/if git clone https:\/\/github.com\/GStreamer\/cerbero.git cerbero_maccatalyst/if false/' aspice-lib-ios/build.sh
-          sed -i '' 's#^\./cerbero-uninstalled -c config/cross-ios-universal.cbc buildone spiceglue$## skipped buildone spiceglue; later full build resolves dependencies#' aspice-lib-ios/build.sh
+          sed -i '' '/^\.\/*cerbero-uninstalled -c config\/cross-ios-universal.cbc buildone spiceglue$/d' aspice-lib-ios/build.sh
           cp ../patches/cerbero-zlib-apple-fdopen.patch aspice-lib-ios/cerbero-zlib-apple-fdopen.patch
           sed -i '' 's#../cerbero-disable-neon-pixman.patch#../cerbero-disable-neon-pixman.patch ../cerbero-zlib-apple-fdopen.patch#' aspice-lib-ios/build.sh
           # System pip may refuse global installs; fall back to --user.
