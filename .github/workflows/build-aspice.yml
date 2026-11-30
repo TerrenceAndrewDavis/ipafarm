@@ -40,7 +40,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v4
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v5
 
       - name: Drop incomplete restored dependency dirs
         working-directory: src
@@ -57,7 +57,12 @@ jobs:
           if [ -d libvncserver ] && [ ! -f libvncserver/libs_combined_iphoneos/lib/libvncclient.a ]; then
             rm -rf libvncserver
           fi
-          if [ -d aspice-lib-ios/cerbero_iphoneos ] && [ ! -f aspice-lib-ios/cerbero_iphoneos/recipes/zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch ]; then
+          if [ -d aspice-lib-ios/cerbero_iphoneos ] && { \
+            [ ! -f aspice-lib-ios/cerbero_iphoneos/recipes/zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch ] || \
+            [ ! -f aspice-lib-ios/cerbero_iphoneos/recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch ] || \
+            [ ! -f aspice-lib-ios/cerbero_iphoneos/recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch ] || \
+            ! grep -q 'headerpad_max_install_names' aspice-lib-ios/cerbero_iphoneos/config/ios.config; \
+          }; then
             rm -rf aspice-lib-ios/cerbero_iphoneos
           fi
 
@@ -78,7 +83,28 @@ jobs:
             exit 1
           fi
           cp ../patches/cerbero-zlib-apple-fdopen.patch aspice-lib-ios/cerbero-zlib-apple-fdopen.patch
-          sed -i '' 's#../cerbero-disable-neon-pixman.patch#../cerbero-disable-neon-pixman.patch ../cerbero-zlib-apple-fdopen.patch#' aspice-lib-ios/build.sh
+          cp ../patches/cerbero-libpng-apple-fp.patch aspice-lib-ios/cerbero-libpng-apple-fp.patch
+          cp ../patches/cerbero-freetype-apple-fdopen.patch aspice-lib-ios/cerbero-freetype-apple-fdopen.patch
+          cp ../patches/cerbero-ios-headerpad.patch aspice-lib-ios/cerbero-ios-headerpad.patch
+          sed -i '' 's#../cerbero-disable-neon-pixman.patch#../cerbero-disable-neon-pixman.patch ../cerbero-zlib-apple-fdopen.patch ../cerbero-libpng-apple-fp.patch ../cerbero-freetype-apple-fdopen.patch ../cerbero-ios-headerpad.patch#' aspice-lib-ios/build.sh
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path('aspice-lib-ios/build.sh')
+          text = path.read_text()
+          replacements = [
+              ('config/cross-ios-universal.cbc', 'config/cross-ios-arm64.cbc'),
+              ('  for arch in x86_64 arm64\n  do\n      mkdir -p build/dist/ios_universal/${arch}/lib/\n      ln -sf libz.la build/dist/ios_universal/${arch}/lib/lib-pthread.la\n  done\n', '  arch=arm64\n  mkdir -p build/dist/ios_universal/${arch}/lib/\n  ln -sf libz.la build/dist/ios_universal/${arch}/lib/lib-pthread.la\n'),
+              ('  for arch in arm64 x86_64\n  do\n    # Workaround for missing spiceglue header files. TODO: Move to recipe.\n    cp cerbero_$platform/build/sources/ios_universal/$arch/spiceglue-2.2/src/*.h cerbero_$platform/build/dist/ios_universal/include/\n    # Workaround for missing spice-client header files. TODO: Move to recipe.\n    rsync -a cerbero_$platform/build/dist/ios_universal/$arch/include/spice-client-glib-2.0/ cerbero_$platform/build/dist/ios_universal/include/spice-client-glib-2.0/\n  done\n', '  arch=arm64\n  # Workaround for missing spiceglue header files. TODO: Move to recipe.\n  cp cerbero_$platform/build/sources/ios_universal/$arch/spiceglue-2.2/src/*.h cerbero_$platform/build/dist/ios_universal/include/\n  # Workaround for missing spice-client header files. TODO: Move to recipe.\n  rsync -a cerbero_$platform/build/dist/ios_universal/$arch/include/spice-client-glib-2.0/ cerbero_$platform/build/dist/ios_universal/include/spice-client-glib-2.0/\n'),
+              ('  # Ensure all libraries are lipo-ed together\n  for arch in arm64 x86_64\n  do\n    find ios_universal_$platform/arm64/lib -name \\*.a -exec sh -c \'file1={} ; file2=$(echo {} | sed "s/arm64/x86_64/") ; target=$(echo {} | sed "s/arm64\\///") ; lipo $file1 $file2 -create -output $target\' \\;\n  done\n', '  # Device-only build: mirror the arm64 libdir into the universal lib dir.\n  mkdir -p ios_universal_$platform/lib\n  rsync -a --delete ios_universal_$platform/arm64/lib/ ios_universal_$platform/lib/\n'),
+          ]
+          for old, new in replacements:
+              if old not in text:
+                  raise SystemExit(f'missing aspice-lib-ios/build.sh snippet: {old!r}')
+              text = text.replace(old, new)
+          path.write_text(text)
+          PY
+          grep -n 'cross-ios-.*cbc' aspice-lib-ios/build.sh
           # System pip may refuse global installs; fall back to --user.
           sed -i '' 's#^/usr/bin/pip3 install six==1.16.0 pyparsing==2.4.7#/usr/bin/pip3 install six==1.16.0 pyparsing==2.4.7 || /usr/bin/pip3 install --user six==1.16.0 pyparsing==2.4.7#' aspice-lib-ios/build.sh
           # Legacy upstream CMake invocations need an explicit compatibility floor with newer CMake.
@@ -130,7 +156,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v4
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v5
 
       - name: Build aSPICE.app (unsigned)
         working-directory: src

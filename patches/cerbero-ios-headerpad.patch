@@ -1,0 +1,12 @@
+diff --git a/config/ios.config b/config/ios.config
+index 9798602..98c4d27 100644
+--- a/config/ios.config
++++ b/config/ios.config
+@@ -74,7 +74,7 @@ _sdk_version = None
+ ccache = use_ccache and 'ccache ' or ''
+ extra_cflags = ''
+-extra_ldflags = '-Wno-error=unused-command-line-argument'
++extra_ldflags = '-Wno-error=unused-command-line-argument -headerpad_max_install_names -Wl,-headerpad_max_install_names'
+ if target_arch == Architecture.ARM64:
+     arch_cflags = ' -arch arm64 -pipe'
+     host = 'aarch64-apple-darwin10'
