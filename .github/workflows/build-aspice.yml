@@ -37,7 +37,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v2
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v3
           restore-keys: aspice-deps-
 
       - name: Drop incomplete restored dependency dirs
@@ -55,6 +55,9 @@ jobs:
           if [ -d libvncserver ] && [ ! -f libvncserver/libs_combined_iphoneos/lib/libvncclient.a ]; then
             rm -rf libvncserver
           fi
+          if [ -d aspice-lib-ios/cerbero_iphoneos ] && [ ! -f aspice-lib-ios/cerbero_iphoneos/recipes/zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch ]; then
+            rm -rf aspice-lib-ios/cerbero_iphoneos
+          fi
 
       - name: Trim build to aSPICE / iOS only
         working-directory: src
@@ -66,6 +69,49 @@ jobs:
           sed -i '' 's/for platform in iphoneos maccatalyst/for platform in iphoneos/' aspice-lib-ios/build.sh
           sed -i '' 's/if \[ ! -d cerbero_iphoneos -o ! -d cerbero_maccatalyst \]/if [ ! -d cerbero_iphoneos ]/' aspice-lib-ios/build.sh
           perl -0pi -e 's/if git clone https:\/\/github.com\/GStreamer\/cerbero.git cerbero_maccatalyst/if false/' aspice-lib-ios/build.sh
+          cat > aspice-lib-ios/cerbero-zlib-apple-fdopen.patch <<'EOF'
+          diff --git a/recipes/zlib.recipe b/recipes/zlib.recipe
+          --- a/recipes/zlib.recipe
+          +++ b/recipes/zlib.recipe
+          @@ -10,9 +10,10 @@ class Recipe(recipe.Recipe):
+               licenses = [{License.BSD_like: ['README']}]
+               patches = [
+                   'zlib/0001-Add-a-meson-port.patch',
+                   'zlib/0001-zconf.h-Check-that-HAVE_UNISTD_H-is-not-0.patch',
+                   'zlib/0001-meson-add-the-DSTDC-define-to-include-standard-C-hea.patch',
+          +        'zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch',
+               ]
+               files_libs = ['libz']
+               files_devel = ['include/zlib.h', 'include/zconf.h', '%(libdir)s/pkgconfig/zlib.pc']
+
+          diff --git a/recipes/zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch b/recipes/zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch
+          new file mode 100644
+          --- /dev/null
+          +++ b/recipes/zlib/0002-zutil-drop-target_os_mac-fdopen-shim.patch
+          @@ -0,0 +1,19 @@
+          +From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+          +From: Cursor Agent <noreply@example.com>
+          +Date: Mon, 30 Nov 2026 00:00:00 +0000
+          +Subject: [PATCH] zlib: avoid TARGET_OS_MAC fdopen shim on Apple platforms
+          +
+          +Modern Apple SDKs define TARGET_OS_MAC for macOS and iOS, but the legacy
+          +zlib 1.2.12 fdopen shim is only appropriate for classic MacOS.
+          +---
+          + zutil.h | 2 +-
+          + 1 file changed, 1 insertion(+), 1 deletion(-)
+          +
+          +diff --git a/zutil.h b/zutil.h
+          +index e02e5b1..8f9c93d 100644
+          +--- a/zutil.h
+          ++++ b/zutil.h
+          +@@ -140,7 +140,7 @@
+          +-#if defined(MACOS) || defined(TARGET_OS_MAC)
+          ++#if defined(MACOS)
+          + #  define OS_CODE  7
+          + #  ifndef Z_SOLO
+          + #    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
+          EOF
+          sed -i '' 's#../cerbero-disable-neon-pixman.patch#../cerbero-disable-neon-pixman.patch ../cerbero-zlib-apple-fdopen.patch#' aspice-lib-ios/build.sh
           # System pip may refuse global installs; fall back to --user.
           sed -i '' 's#^/usr/bin/pip3 install six==1.16.0 pyparsing==2.4.7#/usr/bin/pip3 install six==1.16.0 pyparsing==2.4.7 || /usr/bin/pip3 install --user six==1.16.0 pyparsing==2.4.7#' aspice-lib-ios/build.sh
           # Legacy upstream CMake invocations need an explicit compatibility floor with newer CMake.
@@ -94,7 +140,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v2
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v3
 
       - name: Build aSPICE.app (unsigned)
         working-directory: src
