@@ -40,7 +40,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v6
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v7
 
       - name: Drop incomplete restored dependency dirs
         working-directory: src
@@ -86,6 +86,8 @@ jobs:
           cp ../patches/cerbero-libpng-apple-fp.patch aspice-lib-ios/cerbero-libpng-apple-fp.patch
           cp ../patches/cerbero-freetype-apple-fdopen.patch aspice-lib-ios/cerbero-freetype-apple-fdopen.patch
           cp ../patches/cerbero-ios-headerpad.patch aspice-lib-ios/cerbero-ios-headerpad.patch
+          cp ../patches/libpng-pngpriv-drop-target_os_mac-fp-h.patch aspice-lib-ios/libpng-pngpriv-drop-target_os_mac-fp-h.patch
+          cp ../patches/freetype-zutil-drop-target_os_mac-fdopen.patch aspice-lib-ios/freetype-zutil-drop-target_os_mac-fdopen.patch
           sed -i '' 's#../cerbero-disable-neon-pixman.patch#../cerbero-disable-neon-pixman.patch ../cerbero-zlib-apple-fdopen.patch ../cerbero-libpng-apple-fp.patch ../cerbero-freetype-apple-fdopen.patch ../cerbero-ios-headerpad.patch#' aspice-lib-ios/build.sh
           python3 - <<'PY'
           from pathlib import Path
@@ -93,6 +95,7 @@ jobs:
           path = Path('aspice-lib-ios/build.sh')
           text = path.read_text()
           replacements = [
+              ('  for patch in ../cerbero-disable-harfbuzz-docs.patch ../cerbero-disable-neon-pixman.patch ../cerbero-zlib-apple-fdopen.patch ../cerbero-libpng-apple-fp.patch ../cerbero-freetype-apple-fdopen.patch ../cerbero-ios-headerpad.patch\n  do\n    patch -p1 < $patch\n  done\n', '  for patch in ../cerbero-disable-harfbuzz-docs.patch ../cerbero-disable-neon-pixman.patch ../cerbero-zlib-apple-fdopen.patch ../cerbero-libpng-apple-fp.patch ../cerbero-freetype-apple-fdopen.patch ../cerbero-ios-headerpad.patch\n  do\n    patch -p1 < $patch\n  done\n  mkdir -p recipes/libpng recipes/freetype\n  cp ../libpng-pngpriv-drop-target_os_mac-fp-h.patch recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch\n  cp ../freetype-zutil-drop-target_os_mac-fdopen.patch recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch\n'),
               ('config/cross-ios-universal.cbc', 'config/cross-ios-arm64.cbc'),
               ('  for arch in x86_64 arm64\n  do\n      mkdir -p build/dist/ios_universal/${arch}/lib/\n      ln -sf libz.la build/dist/ios_universal/${arch}/lib/lib-pthread.la\n  done\n', '  arch=arm64\n  mkdir -p build/dist/ios_universal/${arch}/lib/\n  ln -sf libz.la build/dist/ios_universal/${arch}/lib/lib-pthread.la\n'),
               ('  for arch in arm64 x86_64\n  do\n    # Workaround for missing spiceglue header files. TODO: Move to recipe.\n    cp cerbero_$platform/build/sources/ios_universal/$arch/spiceglue-2.2/src/*.h cerbero_$platform/build/dist/ios_universal/include/\n    # Workaround for missing spice-client header files. TODO: Move to recipe.\n    rsync -a cerbero_$platform/build/dist/ios_universal/$arch/include/spice-client-glib-2.0/ cerbero_$platform/build/dist/ios_universal/include/spice-client-glib-2.0/\n  done\n', '  arch=arm64\n  # Workaround for missing spiceglue header files. TODO: Move to recipe.\n  cp cerbero_$platform/build/sources/ios_universal/$arch/spiceglue-2.2/src/*.h cerbero_$platform/build/dist/ios_universal/include/\n  # Workaround for missing spice-client header files. TODO: Move to recipe.\n  rsync -a cerbero_$platform/build/dist/ios_universal/$arch/include/spice-client-glib-2.0/ cerbero_$platform/build/dist/ios_universal/include/spice-client-glib-2.0/\n'),
@@ -144,18 +147,34 @@ jobs:
           TMPDIR="$(mktemp -d)"
           trap 'rm -rf "$TMPDIR"' EXIT
 
+          git clone --depth 1 --branch 1.24.10 https://github.com/GStreamer/cerbero.git "$TMPDIR/cerbero"
+          (
+            cd "$TMPDIR/cerbero"
+            patch -p1 < "$PATCH_ROOT/cerbero-zlib-apple-fdopen.patch"
+            patch -p1 < "$PATCH_ROOT/cerbero-libpng-apple-fp.patch"
+            patch -p1 < "$PATCH_ROOT/cerbero-freetype-apple-fdopen.patch"
+            patch -p1 < "$PATCH_ROOT/cerbero-ios-headerpad.patch"
+            mkdir -p recipes/libpng recipes/freetype
+            cp "$PATCH_ROOT/libpng-pngpriv-drop-target_os_mac-fp-h.patch" recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch
+            cp "$PATCH_ROOT/freetype-zutil-drop-target_os_mac-fdopen.patch" recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch
+            grep -Fq "0003-pngpriv-drop-target_os_mac-fp-h.patch" recipes/libpng.recipe
+            grep -Fq "0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch" recipes/freetype.recipe
+            test -f recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch
+            test -f recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch
+          )
+
           curl -L --fail https://download.sourceforge.net/libpng/libpng-1.6.37.tar.xz -o "$TMPDIR/libpng-1.6.37.tar.xz"
           tar -xf "$TMPDIR/libpng-1.6.37.tar.xz" -C "$TMPDIR"
           (
             cd "$TMPDIR/libpng-1.6.37"
-            git apply --check "$PATCH_ROOT/libpng-pngpriv-drop-target_os_mac-fp-h.patch"
+            git apply --check "$TMPDIR/cerbero/recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch"
           )
 
           curl -L --fail https://download.savannah.gnu.org/releases/freetype/freetype-2.12.1.tar.xz -o "$TMPDIR/freetype-2.12.1.tar.xz"
           tar -xf "$TMPDIR/freetype-2.12.1.tar.xz" -C "$TMPDIR"
           (
             cd "$TMPDIR/freetype-2.12.1"
-            git apply --check "$PATCH_ROOT/freetype-zutil-drop-target_os_mac-fdopen.patch"
+            git apply --check "$TMPDIR/cerbero/recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch"
           )
 
       - name: "Build dependencies (long - GStreamer/spice-gtk via cerbero)"
@@ -178,7 +197,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v6
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v7
 
       - name: Build aSPICE.app (unsigned)
         working-directory: src
