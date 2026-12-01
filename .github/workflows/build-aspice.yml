@@ -40,7 +40,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v5
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v6
 
       - name: Drop incomplete restored dependency dirs
         working-directory: src
@@ -136,6 +136,28 @@ jobs:
           sed -i '' 's#/Library/Developer/CommandLineTools/usr/bin//libtool#xcrun libtool#g' build-libs.sh
           git diff --stat
 
+      - name: Validate vendored source patches
+        working-directory: src
+        run: |
+          set -euxo pipefail
+          PATCH_ROOT="$(cd .. && pwd)/patches"
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "$TMPDIR"' EXIT
+
+          curl -L --fail https://download.sourceforge.net/libpng/libpng-1.6.37.tar.xz -o "$TMPDIR/libpng-1.6.37.tar.xz"
+          tar -xf "$TMPDIR/libpng-1.6.37.tar.xz" -C "$TMPDIR"
+          (
+            cd "$TMPDIR/libpng-1.6.37"
+            git apply --check "$PATCH_ROOT/libpng-pngpriv-drop-target_os_mac-fp-h.patch"
+          )
+
+          curl -L --fail https://download.savannah.gnu.org/releases/freetype/freetype-2.12.1.tar.xz -o "$TMPDIR/freetype-2.12.1.tar.xz"
+          tar -xf "$TMPDIR/freetype-2.12.1.tar.xz" -C "$TMPDIR"
+          (
+            cd "$TMPDIR/freetype-2.12.1"
+            git apply --check "$PATCH_ROOT/freetype-zutil-drop-target_os_mac-fdopen.patch"
+          )
+
       - name: "Build dependencies (long - GStreamer/spice-gtk via cerbero)"
         working-directory: src
         run: |
@@ -156,7 +178,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v5
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v6
 
       - name: Build aSPICE.app (unsigned)
         working-directory: src

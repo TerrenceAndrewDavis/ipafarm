@@ -1,5 +1,5 @@
 diff --git a/recipes/freetype.recipe b/recipes/freetype.recipe
-index b0d8c25..25fc0d2 100644
+index e132116f..ef33df44 100644
 --- a/recipes/freetype.recipe
 +++ b/recipes/freetype.recipe
 @@ -12,7 +12,9 @@ class Recipe(recipe.Recipe):
@@ -13,29 +13,3 @@ index b0d8c25..25fc0d2 100644
  
      files_libs = ['libfreetype']
      files_devel = ['%(libdir)s/pkgconfig/freetype2.pc',
-diff --git a/recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch b/recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch
-new file mode 100644
-index 0000000..9ccf68f
---- /dev/null
-+++ b/recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch
-@@ -0,0 +1,20 @@
-+From: aSPICE build <build@localhost>
-+Subject: [PATCH] freetype: avoid TARGET_OS_MAC fdopen shim in bundled zlib
-+
-+FreeType's bundled gzip sources carry the same legacy zlib classic-Mac fdopen
-+shim that breaks on modern Apple SDKs where TARGET_OS_MAC is also defined for
-+iOS.
-+---
-+diff --git a/src/gzip/zutil.h b/src/gzip/zutil.h
-+index 584f562..72df0ca 100644
-+--- a/src/gzip/zutil.h
-++++ b/src/gzip/zutil.h
-+@@ -137,7 +137,7 @@
-+ #  endif
-+ #endif
-+ 
-+-#if defined(MACOS) || defined(TARGET_OS_MAC)
-++#if defined(MACOS)
-+ #  define OS_CODE  7
-+ #  ifndef Z_SOLO
-+ #    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os

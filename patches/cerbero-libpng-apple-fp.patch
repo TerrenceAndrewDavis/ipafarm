@@ -1,8 +1,8 @@
 diff --git a/recipes/libpng.recipe b/recipes/libpng.recipe
-index c8283b6..c46d64e 100644
+index 76118594..b9226037 100644
 --- a/recipes/libpng.recipe
 +++ b/recipes/libpng.recipe
-@@ -10,6 +10,7 @@ class Recipe(recipe.Recipe):
+@@ -11,6 +11,7 @@ class Recipe(recipe.Recipe):
      deps = ['zlib']
      patches = [name + '/0001-neon-fix-function-export-names-for-iOS-armv7.patch',
                 name + '/0002-Fix-build-in-native-Windows-do-to-incorrect-r-insert.patch',
@@ -10,29 +10,3 @@ index c8283b6..c46d64e 100644
                ]
  
      files_libs = ['libpng16']
-diff --git a/recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch b/recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch
-new file mode 100644
-index 0000000..393ee6b
---- /dev/null
-+++ b/recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch
-@@ -0,0 +1,19 @@
-+From: aSPICE build <build@localhost>
-+Subject: [PATCH] libpng: avoid TARGET_OS_MAC classic Mac fp.h on Apple platforms
-+
-+Modern Apple SDKs define TARGET_OS_MAC for macOS and iOS; libpng's legacy
-+classic-Mac branch tries to include fp.h, which no longer exists in modern
-+Apple SDKs.
-+---
-+diff --git a/pngpriv.h b/pngpriv.h
-+index 8f17f3d..0879a48 100644
-+--- a/pngpriv.h
-++++ b/pngpriv.h
-+@@ -518,7 +518,7 @@
-+ #  include <float.h>
-+ 
-+ #  if (defined(__MWERKS__) && defined(macintosh)) || defined(applec) || \
-+-    defined(THINK_C) || defined(__SC__) || defined(TARGET_OS_MAC)
-++    defined(THINK_C) || defined(__SC__)
-+    /* We need to check that <math.h> hasn't already been included earlier
-+     * as it seems it doesn't agree with <fp.h>, yet we should really use
-+     * <fp.h> if possible.
