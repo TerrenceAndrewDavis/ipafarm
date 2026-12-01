@@ -203,6 +203,7 @@ jobs:
           test -f bVNC.xcodeproj/libs_combined_iphoneos/lib/libssh2.a
           test -f bVNC.xcodeproj/libs_combined_iphoneos/include/gstreamer-1.0/gst/gst.h
           test -f bVNC.xcodeproj/libs_combined_iphoneos/include/glib-2.0/glib.h
+          test -f bVNC.xcodeproj/libs_combined_iphoneos/include/glibconfig.h
 
       - name: Save dependency cache
         if: always() && steps.cache.outputs.cache-hit != 'true'
@@ -221,11 +222,12 @@ jobs:
         working-directory: src
         run: |
           set -o pipefail
-          EXTRA_HEADERS="$(pwd)/bVNC.xcodeproj/libs_combined_iphoneos/include $(pwd)/bVNC.xcodeproj/libs_combined_iphoneos/include/gstreamer-1.0 $(pwd)/bVNC.xcodeproj/libs_combined_iphoneos/include/glib-2.0"
+          EXTRA_INCLUDE_ROOT="$(pwd)/bVNC.xcodeproj/libs_combined_iphoneos/include"
+          EXTRA_CFLAGS="-I$EXTRA_INCLUDE_ROOT -I$EXTRA_INCLUDE_ROOT/gstreamer-1.0 -I$EXTRA_INCLUDE_ROOT/glib-2.0"
           xcodebuild build -project bVNC.xcodeproj -scheme aSPICE -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath ../dd \
             EXCLUDED_ARCHS=x86_64 ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-            HEADER_SEARCH_PATHS="$EXTRA_HEADERS" USER_HEADER_SEARCH_PATHS="$EXTRA_HEADERS" SYSTEM_HEADER_SEARCH_PATHS="$EXTRA_HEADERS" \
+            OTHER_CFLAGS="\$(inherited) $EXTRA_CFLAGS" OTHER_CPLUSPLUSFLAGS="\$(inherited) $EXTRA_CFLAGS" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
             > ../xcodebuild.log 2>&1 || (tail -200 ../xcodebuild.log; exit 1)
 
