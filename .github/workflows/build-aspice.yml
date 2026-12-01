@@ -40,7 +40,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v7
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v8
 
       - name: Drop incomplete restored dependency dirs
         working-directory: src
@@ -146,6 +146,22 @@ jobs:
           PATCH_ROOT="$(cd .. && pwd)/patches"
           TMPDIR="$(mktemp -d)"
           trap 'rm -rf "$TMPDIR"' EXIT
+          check_patch_with_git_am() {
+            local source_dir="$1"
+            local patch_file="$2"
+            local repo_dir="$TMPDIR/check-$(basename "$source_dir")"
+            cp -a "$source_dir" "$repo_dir"
+            (
+              cd "$repo_dir"
+              git init -q
+              git config user.name 'aSPICE build'
+              git config user.email 'build@localhost'
+              git add .
+              git commit -qm baseline
+              git apply --check "$patch_file"
+              git am --ignore-whitespace "$patch_file"
+            )
+          }
 
           git clone --depth 1 --branch 1.24.10 https://github.com/GStreamer/cerbero.git "$TMPDIR/cerbero"
           (
@@ -165,17 +181,15 @@ jobs:
 
           curl -L --fail https://download.sourceforge.net/libpng/libpng-1.6.37.tar.xz -o "$TMPDIR/libpng-1.6.37.tar.xz"
           tar -xf "$TMPDIR/libpng-1.6.37.tar.xz" -C "$TMPDIR"
-          (
-            cd "$TMPDIR/libpng-1.6.37"
-            git apply --check "$TMPDIR/cerbero/recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch"
-          )
+          check_patch_with_git_am \
+            "$TMPDIR/libpng-1.6.37" \
+            "$TMPDIR/cerbero/recipes/libpng/0003-pngpriv-drop-target_os_mac-fp-h.patch"
 
           curl -L --fail https://download.savannah.gnu.org/releases/freetype/freetype-2.12.1.tar.xz -o "$TMPDIR/freetype-2.12.1.tar.xz"
           tar -xf "$TMPDIR/freetype-2.12.1.tar.xz" -C "$TMPDIR"
-          (
-            cd "$TMPDIR/freetype-2.12.1"
-            git apply --check "$TMPDIR/cerbero/recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch"
-          )
+          check_patch_with_git_am \
+            "$TMPDIR/freetype-2.12.1" \
+            "$TMPDIR/cerbero/recipes/freetype/0001-src-gzip-zutil-drop-target_os_mac-fdopen-shim.patch"
 
       - name: "Build dependencies (long - GStreamer/spice-gtk via cerbero)"
         working-directory: src
@@ -197,7 +211,7 @@ jobs:
             src/libvncserver
             src/aspice-lib-ios/cerbero_iphoneos
             src/aspice-lib-ios/recipes
-          key: aspice-deps-${{ env.UPSTREAM_REF }}-v7
+          key: aspice-deps-${{ env.UPSTREAM_REF }}-v8
 
       - name: Build aSPICE.app (unsigned)
         working-directory: src

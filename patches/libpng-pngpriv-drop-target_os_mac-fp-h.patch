@@ -1,3 +1,12 @@
+From 333e0d553f39819973d025c82cbcb3c682efd984 Mon Sep 17 00:00:00 2001
+From: aSPICE build <build@localhost>
+Date: Tue, 1 Dec 2026 01:38:08 +0000
+Subject: [PATCH] libpng: drop TARGET_OS_MAC classic Mac fp.h include
+
+---
+ pngpriv.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 diff --git a/pngpriv.h b/pngpriv.h
 index 583c26f..58ae954 100644
 --- a/pngpriv.h
@@ -11,3 +20,6 @@ index 583c26f..58ae954 100644
     /* We need to check that <math.h> hasn't already been included earlier
      * as it seems it doesn't agree with <fp.h>, yet we should really use
      * <fp.h> if possible.
+-- 
+2.43.0
+

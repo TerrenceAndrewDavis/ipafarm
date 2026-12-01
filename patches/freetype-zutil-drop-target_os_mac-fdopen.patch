@@ -1,3 +1,12 @@
+From bc389488096db584ef1cc07f45cd8ed4d194d223 Mon Sep 17 00:00:00 2001
+From: aSPICE build <build@localhost>
+Date: Tue, 1 Dec 2026 01:38:08 +0000
+Subject: [PATCH] freetype: drop TARGET_OS_MAC fdopen shim in bundled zlib
+
+---
+ src/gzip/zutil.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 diff --git a/src/gzip/zutil.h b/src/gzip/zutil.h
 index 14f0f1a..7589860 100644
 --- a/src/gzip/zutil.h
@@ -11,3 +20,6 @@ index 14f0f1a..7589860 100644
  #  define OS_CODE  7
  #  ifndef Z_SOLO
  #    if defined(__MWERKS__) && __dest_os != __be_os && __dest_os != __win32_os
+-- 
+2.43.0
+
